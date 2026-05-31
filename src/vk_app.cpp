@@ -14,6 +14,7 @@ const std::vector<const char*> validationLayers = {
     constexpr bool enableValidationLayers=true;
 #endif
 
+// instance impl
 bool VkApp::checkValidationLayerSupport() {
     // 01: 查询所有可用的验证层
     uint32_t layerCount; // 先获取count
@@ -102,6 +103,24 @@ void VkApp::createInstance() {
     std::cout << "Vulkan instance created successfully" << std::endl;
 }
 
+// surface impl
+void VkApp::createSurface() {
+    // 01: 使用 GLFW 创建 Vulkan 表面
+    // 在这之前
+    VkResult result = glfwCreateWindowSurface(
+        m_instance,
+        m_window.getGLFWWindow(),
+        nullptr,
+        &m_surface
+    );
+
+    if (result != VK_SUCCESS) {
+        throw std::runtime_error("Failed to create window surface");
+    }
+
+    std::cout << "Window surface created successfully" << std::endl;
+}
+
 VkApp::VkApp(Window& window) : m_window(window) {
     initVulkan();
 }
@@ -112,10 +131,17 @@ VkApp::~VkApp() {
 
 void VkApp::initVulkan() {
     createInstance();
+    createSurface();
     // 后续 Part 会添加更多初始化步骤
 }
 
 void VkApp::cleanup() {
+    // 注意清理顺序：先销毁 Surface，再销毁 Instance
+    // 因为 Surface 是 Instance 级别的对象
+    if (m_surface != VK_NULL_HANDLE) {
+        vkDestroySurfaceKHR(m_instance, m_surface, nullptr);
+    }
+    std::cout<<"Vulkan surface destroyed successfully\n";
     if (m_instance != VK_NULL_HANDLE) {
         vkDestroyInstance(m_instance, nullptr);
     }
