@@ -1,6 +1,21 @@
 #pragma once
 
 #include "window.hpp"
+#include <optional>
+#include <vulkan/vulkan_core.h>
+#include <set>
+
+// === 队列族索引结构体 ===
+struct QueueFamilyIndices {
+    // 为了检查GPU是否支持各种 vk 需要的操作
+    // 比如 vulkan 本身、图形命令、数据传输
+    std::optional<uint32_t> graphicsFamily;
+    std::optional<uint32_t> presentFamily;
+
+    bool isComplete() const {
+        return graphicsFamily.has_value() && presentFamily.has_value();
+    }
+};
 
 class VkApp {
 public:
@@ -20,6 +35,7 @@ private:
     // Vulkan 核心对象
     VkInstance m_instance = VK_NULL_HANDLE;
     VkSurfaceKHR m_surface = VK_NULL_HANDLE;
+    VkPhysicalDevice m_physicalDevice = VK_NULL_HANDLE;
     VkDevice m_device = VK_NULL_HANDLE;
     // ... 更多对象将在后续 Part 添加
 
@@ -30,6 +46,12 @@ private:
     // 为什么 Surface 要在 Physical Device 之前创建？
     // 因为选择 Physical Device 时，我们需要检查它是否支持呈现（present）到这个 Surface。如果不支持，这个 GPU 就不能用。
     void createSurface();
+
+    // pDevice related
+    void pickPhysicalDevice();
+    QueueFamilyIndices findQueueFamilies(VkPhysicalDevice device);
+    bool isDeviceSuitable(VkPhysicalDevice device);
+    bool checkDeviceExtensionSupport(VkPhysicalDevice device);
 
     // 初始化函数（后续 Part 实现）
     void initVulkan();

@@ -7,6 +7,10 @@ const std::vector<const char*> validationLayers = {
     "VK_LAYER_KHRONOS_validation"
 };
 
+const std::vector<const char*> m_deviceExtensions = {
+    VK_KHR_SWAPCHAIN_EXTENSION_NAME
+}; // vk本身没有规定怎么把图形渲染到屏幕上，但是 khronos 提供了一系列扩展来完成这件事情，其中就包含交换链扩展。
+
 // NDEBUG 是 C++ 标准宏，等价于 Release 版本
 #ifdef NDEBUG 
     constexpr bool enableValidationLayers=false;
@@ -121,6 +125,107 @@ void VkApp::createSurface() {
     std::cout << "Window surface created successfully" << std::endl;
 }
 
+QueueFamilyIndices VkApp::findQueueFamilies(VkPhysicalDevice device) {
+    QueueFamilyIndices indices;
+
+    // 01: 查询队列族数量
+    uint32_t queueFamilyCount = 0;
+    vkGetPhysicalDeviceQueueFamilyProperties(device, &queueFamilyCount, nullptr);
+
+    // 02: 获取队列族属性
+    std::vector<VkQueueFamilyProperties> queueFamilies(queueFamilyCount);
+    vkGetPhysicalDeviceQueueFamilyProperties(device, &queueFamilyCount, queueFamilies.data());
+
+    // 03: 遍历队列族，找到图形队列和呈现队列
+    int i = 0;
+    for (const auto& queueFamily : queueFamilies) {
+        // 检查是否支持图形操作
+        if (queueFamily.queueFlags & VK_QUEUE_GRAPHICS_BIT) {
+            indices.graphicsFamily = i;
+        }
+
+        // 检查是否支持呈现到我们的 Surface
+        VkBool32 presentSupport = false;
+        vkGetPhysicalDeviceSurfaceSupportKHR(device, i, m_surface, &presentSupport);
+        if (presentSupport) {
+            indices.presentFamily = i;
+        }
+
+        // 如果两个都找到了，提前退出
+        if (indices.isComplete()) {
+            break;
+        }
+        i++;
+    }
+
+    return indices;
+}
+
+bool VkApp::checkDeviceExtensionSupport(VkPhysicalDevice device) {
+    // 04: 枚举设备支持的扩展
+    uint32_t extensionCount;
+    vkEnumerateDeviceExtensionProperties(device, nullptr, &extensionCount, nullptr);
+
+    std::vector<VkExtensionProperties> availableExtensions(extensionCount);
+    vkEnumerateDeviceExtensionProperties(device, nullptr, &extensionCount, availableExtensions.data());
+
+    // 05: 检查我们需要的扩展是否都在支持列表中
+    std::set<std::string> requiredExtensions(
+        m_deviceExtensions.begin(), m_deviceExtensions.end()
+    ); // 用迭代器范围构造出一个set
+
+    for (const auto& extension : availableExtensions) {
+        requiredExtensions.erase(extension.extensionName);
+    }
+
+    return requiredExtensions.empty();  // 如果 set 为空，说明所有扩展都支持
+}
+
+bool VkApp::isDeviceSuitable(VkPhysicalDevice device) {
+    // 06: 检查队列族
+    QueueFamilyIndices indices = findQueueFamilies(device);
+
+    // 07: 检查扩展支持
+    // 我们要让 vk 来管理交换链
+    bool extensionsSupported = checkDeviceExtensionSupport(device);
+
+    // 08: 如果扩展支持，检查交换链是否足够
+    // 注意：这里我们只检查扩展支持，不检查交换链细节
+    // 交换链的详细检查将在 Part 3 进行
+
+    return indices.isComplete() && extensionsSupported;
+}
+
+void VkApp::pickPhysicalDevice() {
+    // 09: 枚举所有物理设备
+    uint32_t deviceCount = 0;
+    vkEnumeratePhysicalDevices(m_instance, &deviceCount, nullptr);
+
+    if (deviceCount == 0) {
+        throw std::runtime_error("Failed to find GPUs with Vulkan support");
+    }
+
+    std::vector<VkPhysicalDevice> devices(deviceCount);
+    vkEnumeratePhysicalDevices(m_instance, &deviceCount, devices.data());
+
+    // 10: 选择第一个合适的设备
+    for (const auto& device : devices) {
+        if (isDeviceSuitable(device)) {
+            m_physicalDevice = device;
+            break;
+        }
+    }
+
+    if (m_physicalDevice == VK_NULL_HANDLE) {
+        throw std::runtime_error("Failed to find a suitable GPU");
+    }
+
+    // 11: 打印设备信息
+    VkPhysicalDeviceProperties deviceProperties;
+    vkGetPhysicalDeviceProperties(m_physicalDevice, &deviceProperties);
+    std::cout << "Selected GPU: " << deviceProperties.deviceName << std::endl;
+}
+
 VkApp::VkApp(Window& window) : m_window(window) {
     initVulkan();
 }
@@ -132,10 +237,13 @@ VkApp::~VkApp() {
 void VkApp::initVulkan() {
     createInstance();
     createSurface();
+    pickPhysicalDevice();
+    std::cout << "Vulkan initialization step 3 complete (Instance + Surface + PhysicalDevice)" << std::endl;
     // 后续 Part 会添加更多初始化步骤
 }
 
 void VkApp::cleanup() {
+    //physical device 不需要destroy，因为它是展示的，是在橱窗中的，我们只需要看，不需要存储
     // 注意清理顺序：先销毁 Surface，再销毁 Instance
     // 因为 Surface 是 Instance 级别的对象
     if (m_surface != VK_NULL_HANDLE) {
