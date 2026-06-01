@@ -36,6 +36,8 @@ private:
     VkSurfaceKHR m_surface = VK_NULL_HANDLE;
     VkPhysicalDevice m_physicalDevice = VK_NULL_HANDLE;
     VkDevice m_device = VK_NULL_HANDLE;
+    VkQueue m_graphicsQueue=VK_NULL_HANDLE;
+    VkQueue m_presentQueue=VK_NULL_HANDLE;
     // ... 更多对象将在后续 Part 添加
 
     // instance related
@@ -52,6 +54,9 @@ private:
     bool isDeviceSuitable(VkPhysicalDevice device);
     bool checkDeviceExtensionSupport(VkPhysicalDevice device);
 
+    // device related
+    void createLogicalDevice();
+    
     // 初始化函数（后续 Part 实现）
     void initVulkan();
     void cleanup();

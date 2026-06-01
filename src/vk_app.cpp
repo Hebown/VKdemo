@@ -125,6 +125,8 @@ void VkApp::createSurface() {
     std::cout << "Window surface created successfully" << std::endl;
 }
 
+// pdevice impl
+
 QueueFamilyIndices VkApp::findQueueFamilies(VkPhysicalDevice device) {
     QueueFamilyIndices indices;
 
@@ -226,6 +228,61 @@ void VkApp::pickPhysicalDevice() {
     std::cout << "Selected GPU: " << deviceProperties.deviceName << std::endl;
 }
 
+// device impl
+void VkApp::createLogicalDevice() {
+    // 01: 获取队列族索引
+    QueueFamilyIndices indices = findQueueFamilies(m_physicalDevice);
+
+    // 02: 为每个唯一的队列族创建 VkDeviceQueueCreateInfo
+    std::vector<VkDeviceQueueCreateInfo> queueCreateInfos;
+    std::set<uint32_t> uniqueQueueFamilies = {
+        indices.graphicsFamily.value(),
+        indices.presentFamily.value()
+    };
+
+    float queuePriority = 1.0f;
+    for (uint32_t queueFamily : uniqueQueueFamilies) {
+        VkDeviceQueueCreateInfo queueCreateInfo{};
+        queueCreateInfo.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+        queueCreateInfo.queueFamilyIndex = queueFamily;
+        queueCreateInfo.queueCount = 1;
+        queueCreateInfo.pQueuePriorities = &queuePriority;
+        queueCreateInfos.push_back(queueCreateInfo);
+    }
+
+    // 03: 指定设备特性（目前不需要特殊特性）
+    VkPhysicalDeviceFeatures deviceFeatures{};
+
+    // 04: 填写设备创建信息
+    VkDeviceCreateInfo createInfo{};
+    createInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+    createInfo.queueCreateInfoCount = static_cast<uint32_t>(queueCreateInfos.size());
+    createInfo.pQueueCreateInfos = queueCreateInfos.data();
+    createInfo.pEnabledFeatures = &deviceFeatures;
+    createInfo.enabledExtensionCount = static_cast<uint32_t>(m_deviceExtensions.size());
+    createInfo.ppEnabledExtensionNames = m_deviceExtensions.data();
+
+    // 05: 设备级别的验证层（Vulkan 1.1+ 已废弃，但为了兼容性保留）
+    if (enableValidationLayers) {
+        createInfo.enabledLayerCount = static_cast<uint32_t>(validationLayers.size());
+        createInfo.ppEnabledLayerNames = validationLayers.data();
+    } else {
+        createInfo.enabledLayerCount = 0;
+    }
+
+    // 06: 创建逻辑设备
+    VkResult result = vkCreateDevice(m_physicalDevice, &createInfo, nullptr, &m_device);
+    if (result != VK_SUCCESS) {
+        throw std::runtime_error("Failed to create logical device");
+    }
+
+    // 07: 获取队列句柄
+    vkGetDeviceQueue(m_device, indices.graphicsFamily.value(), 0, &m_graphicsQueue);
+    vkGetDeviceQueue(m_device, indices.presentFamily.value(), 0, &m_presentQueue);
+
+    std::cout << "Logical device created successfully" << std::endl;
+}
+
 VkApp::VkApp(Window& window) : m_window(window) {
     initVulkan();
 }
@@ -238,12 +295,16 @@ void VkApp::initVulkan() {
     createInstance();
     createSurface();
     pickPhysicalDevice();
-    std::cout << "Vulkan initialization step 3 complete (Instance + Surface + PhysicalDevice)" << std::endl;
-    // 后续 Part 会添加更多初始化步骤
+    createLogicalDevice();
+    std::cout << "Vulkan initialization complete!" << std::endl;
 }
 
 void VkApp::cleanup() {
-    //physical device 不需要destroy，因为它是展示的，是在橱窗中的，我们只需要看，不需要存储
+    if (m_device != VK_NULL_HANDLE) {
+        vkDeviceWaitIdle(m_device);
+        vkDestroyDevice(m_device, nullptr);
+    }
+    // physical device 不需要destroy，因为它是展示的，是在橱窗中的，我们只需要看，不需要存储
     // 注意清理顺序：先销毁 Surface，再销毁 Instance
     // 因为 Surface 是 Instance 级别的对象
     if (m_surface != VK_NULL_HANDLE) {
