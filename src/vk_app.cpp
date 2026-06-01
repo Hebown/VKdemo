@@ -468,6 +468,45 @@ void VkApp::createSwapChain() {
               << std::endl;
 }
 
+// imageView impl
+void VkApp::createImageViews() {
+    m_swapChainImageViews.resize(m_swapChainImages.size());
+
+    for (size_t i = 0; i < m_swapChainImages.size(); i++) {
+        // 01: 填写 ImageView 创建信息
+        VkImageViewCreateInfo createInfo{};
+        createInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+        createInfo.image = m_swapChainImages[i];
+        createInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        createInfo.format = m_swapChainImageFormat;
+
+        // 02: 组件映射（RGBA 通道的映射方式）
+        createInfo.components.r = VK_COMPONENT_SWIZZLE_IDENTITY;
+        createInfo.components.g = VK_COMPONENT_SWIZZLE_IDENTITY;
+        createInfo.components.b = VK_COMPONENT_SWIZZLE_IDENTITY;
+        createInfo.components.a = VK_COMPONENT_SWIZZLE_IDENTITY;
+
+        // 03: 子资源范围
+        createInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+        createInfo.subresourceRange.baseMipLevel = 0;
+        createInfo.subresourceRange.levelCount = 1;
+        createInfo.subresourceRange.baseArrayLayer = 0;
+        createInfo.subresourceRange.layerCount = 1;
+
+        // 04: 创建 ImageView
+        VkResult result = vkCreateImageView(
+            m_device, &createInfo, nullptr, &m_swapChainImageViews[i]
+        );
+        if (result != VK_SUCCESS) {
+            throw std::runtime_error("Failed to create image view");
+        }
+    }
+
+    std::cout << "Image views created successfully (" 
+              << m_swapChainImageViews.size() << " views)" 
+              << std::endl;
+}
+
 VkApp::VkApp(Window& window) : m_window(window) {
     initVulkan();
 }
@@ -482,10 +521,15 @@ void VkApp::initVulkan() {
     pickPhysicalDevice();
     createLogicalDevice();
     createSwapChain();
+    createImageViews();
     std::cout << "Vulkan initialization complete!" << std::endl;
 }
 
 void VkApp::cleanup() {
+    // 清理 imageView
+    for (auto imageView : m_swapChainImageViews) {
+        vkDestroyImageView(m_device, imageView, nullptr);
+    }
     // 清理 Swapchain
     if (m_swapChain != VK_NULL_HANDLE) {
         vkDestroySwapchainKHR(m_device, m_swapChain, nullptr);

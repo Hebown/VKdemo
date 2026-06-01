@@ -52,6 +52,7 @@ private:
 
     VkSwapchainKHR m_swapChain=VK_NULL_HANDLE;
     std::vector<VkImage> m_swapChainImages;
+    std::vector<VkImageView> m_swapChainImageViews;
     VkFormat m_swapChainImageFormat;
     VkExtent2D m_swapChainExtent;
     // ... 更多对象将在后续 Part 添加
@@ -72,7 +73,7 @@ private:
 
     // device related
     void createLogicalDevice();
-    
+
     // SwapChain related
     void createSwapChain();
     SwapChainSupportDetails querySwapChainSupport(VkPhysicalDevice device);
@@ -83,6 +84,9 @@ private:
     VkExtent2D chooseSwapExtent(
         const VkSurfaceCapabilitiesKHR& capabilities,
         GLFWwindow* window);
+
+    // imageView related
+    void createImageViews();
     
     // 初始化函数（后续 Part 实现）
     void initVulkan();
