@@ -3,6 +3,7 @@
 #include "window.hpp"
 #include <optional>
 #include <set>
+#include <vector>
 
 // === 队列族索引结构体 ===
 struct QueueFamilyIndices {
@@ -14,6 +15,13 @@ struct QueueFamilyIndices {
     bool isComplete() const {
         return graphicsFamily.has_value() && presentFamily.has_value();
     }
+};
+
+// === SwapChain 查询结构体 ===
+struct SwapChainSupportDetails {
+    VkSurfaceCapabilitiesKHR capabilities;
+    std::vector<VkSurfaceFormatKHR> formats;
+    std::vector<VkPresentModeKHR> presentModes;
 };
 
 class VkApp {
@@ -33,11 +41,19 @@ private:
     
     // Vulkan 核心对象
     VkInstance m_instance = VK_NULL_HANDLE;
+
     VkSurfaceKHR m_surface = VK_NULL_HANDLE;
+
     VkPhysicalDevice m_physicalDevice = VK_NULL_HANDLE;
+
     VkDevice m_device = VK_NULL_HANDLE;
     VkQueue m_graphicsQueue=VK_NULL_HANDLE;
     VkQueue m_presentQueue=VK_NULL_HANDLE;
+
+    VkSwapchainKHR m_swapChain=VK_NULL_HANDLE;
+    std::vector<VkImage> m_swapChainImages;
+    VkFormat m_swapChainImageFormat;
+    VkExtent2D m_swapChainExtent;
     // ... 更多对象将在后续 Part 添加
 
     // instance related
@@ -56,6 +72,17 @@ private:
 
     // device related
     void createLogicalDevice();
+    
+    // SwapChain related
+    void createSwapChain();
+    SwapChainSupportDetails querySwapChainSupport(VkPhysicalDevice device);
+    VkSurfaceFormatKHR chooseSwapSurfaceFormat(
+        const std::vector<VkSurfaceFormatKHR>& availableFormats);
+    VkPresentModeKHR chooseSwapPresentMode(
+        const std::vector<VkPresentModeKHR>& availablePresentModes);
+    VkExtent2D chooseSwapExtent(
+        const VkSurfaceCapabilitiesKHR& capabilities,
+        GLFWwindow* window);
     
     // 初始化函数（后续 Part 实现）
     void initVulkan();
