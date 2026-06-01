@@ -26,6 +26,7 @@ Window::~Window() {
     if (m_window) {
         glfwDestroyWindow(m_window);
     }
+    glfwTerminate();
 }
 
 bool Window::shouldClose() const {

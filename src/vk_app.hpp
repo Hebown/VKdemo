@@ -2,7 +2,6 @@
 
 #include "window.hpp"
 #include <optional>
-#include <vulkan/vulkan_core.h>
 #include <set>
 
 // === 队列族索引结构体 ===
