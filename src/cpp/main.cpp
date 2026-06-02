@@ -5,7 +5,7 @@
 int main() {
     try {
         // 01: 创建窗口
-        Window window(800, 600, "Vulkan Practice - Part 1");
+        Window window(800, 600, "Vulkan Practice");
 
         // 02: 初始化 Vulkan 应用
         VkApp app(window);

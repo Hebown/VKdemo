@@ -14,10 +14,12 @@ find_package(Vulkan REQUIRED)
 find_package(glfw3 CONFIG REQUIRED)
 find_package(glm CONFIG REQUIRED)
 
+set(CPP_SRC_ROOT "src/cpp")
+
 add_executable(${PROJECT_NAME}
-    src/main.cpp
-    src/window.cpp
-    src/vk_app.cpp
+    ${CPP_SRC_ROOT}/main.cpp
+    ${CPP_SRC_ROOT}/window.cpp
+    ${CPP_SRC_ROOT}/vk_app.cpp
 )
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
@@ -27,5 +29,5 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/${CPP_SRC_ROOT}
 )
