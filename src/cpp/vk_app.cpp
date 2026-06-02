@@ -1,5 +1,6 @@
 #include "vk_app.hpp"
 #include <algorithm>
+#include <fstream>
 #include <iostream>
 #include <vector>
 
@@ -884,9 +885,7 @@ void VkApp::drawFrame() {
         throw std::runtime_error("Failed to submit draw command buffer");
     }
 
-    // ─────────────────────────────────────────────────────────
     // 步骤 6：呈现
-    // ─────────────────────────────────────────────────────────
     VkPresentInfoKHR presentInfo{};
     presentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
     
@@ -910,11 +909,48 @@ void VkApp::drawFrame() {
         // 目前先跳过
     }
 
-    // ─────────────────────────────────────────────────────────
     // 步骤 7：更新帧索引
-    // ─────────────────────────────────────────────────────────
     // 在 0 和 1 之间交替
     m_currentFrame = (m_currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
+}
+
+// shaders impl
+std::vector<char> readFile(const std::string& filename) {
+    // 以二进制模式打开文件，从末尾开始读取
+    std::ifstream file(filename, std::ios::ate | std::ios::binary);
+
+    if (!file.is_open()) {
+        throw std::runtime_error("Failed to open file: " + filename);
+    }
+
+    // 获取文件大小
+    size_t fileSize = (size_t)file.tellg();
+    std::vector<char> buffer(fileSize);
+
+    // 回到文件开头并读取
+    file.seekg(0);
+    file.read(buffer.data(), fileSize);
+
+    file.close();
+    return buffer;
+}
+
+// create shader module
+VkShaderModule VkApp::createShaderModule(const std::vector<char>& code) {
+    VkShaderModuleCreateInfo createInfo{};
+    createInfo.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
+    createInfo.codeSize = code.size();
+    createInfo.pCode = reinterpret_cast<const uint32_t*>(code.data());
+
+    VkShaderModule shaderModule;
+    VkResult result = vkCreateShaderModule(
+        m_device, &createInfo, nullptr, &shaderModule
+    );
+    if (result != VK_SUCCESS) {
+        throw std::runtime_error("Failed to create shader module");
+    }
+
+    return shaderModule;
 }
 
 VkApp::VkApp(Window& window) : m_window(window) {

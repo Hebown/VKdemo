@@ -3,6 +3,7 @@
 #include "window.hpp"
 #include <optional>
 #include <set>
+#include <string>
 #include <vector>
 
 // === 队列族索引结构体 ===
@@ -116,7 +117,11 @@ private:
     // sync related
     void createSyncObjects();
     void drawFrame();
-    
+
+    // shaders related
+    static std::vector<char> readFile(const std::string& filename);
+    VkShaderModule createShaderModule(const std::vector<char>& code);
+
     // 初始化函数（后续 Part 实现）
     void initVulkan();
     void cleanup();
