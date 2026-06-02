@@ -608,6 +608,55 @@ void VkApp::createRenderPass() {
     std::cout << "Render pass created successfully" << std::endl;
 }
 
+// framebuffer impl
+void VkApp::createFramebuffers() {
+    // 01: 为每个交换链图像创建一个 Framebuffer
+    m_swapChainFramebuffers.resize(m_swapChainImageViews.size());
+
+    for (size_t i = 0; i < m_swapChainImageViews.size(); i++) {
+        // 02: 附件数组
+        // Framebuffer 需要知道它要绑定到哪些 ImageView
+        // 我们目前只有一个颜色附件，所以数组大小为 1
+        VkImageView attachments[] = {
+            m_swapChainImageViews[i]  // 绑定到第 i 个交换链图像的 ImageView
+        };
+
+        // 03: 填写 Framebuffer 创建信息
+        VkFramebufferCreateInfo framebufferInfo{};
+        framebufferInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
+        // renderPass：这个 Framebuffer 与哪个 RenderPass 兼容
+        // 注意：Framebuffer 必须与 RenderPass 兼容
+        // 兼容的意思是：附件的数量、格式、采样数必须匹配
+        framebufferInfo.renderPass = m_renderPass;
+        // attachmentCount：附件数量
+        framebufferInfo.attachmentCount = 1;
+        // pAttachments：指向附件数组
+        framebufferInfo.pAttachments = attachments;
+        // width / height：渲染区域的尺寸
+        // 必须与交换链图像的尺寸一致
+        framebufferInfo.width = m_swapChainExtent.width;
+        framebufferInfo.height = m_swapChainExtent.height;
+        // layers：图像层数（非立体渲染为 1）
+        // 立体渲染就是指 VR 那些需求
+        framebufferInfo.layers = 1;
+        // 04: 创建 Framebuffer
+        VkResult result = vkCreateFramebuffer(
+            m_device, 
+            &framebufferInfo, 
+            nullptr, 
+            &m_swapChainFramebuffers[i]
+        );
+        
+        if (result != VK_SUCCESS) {
+            throw std::runtime_error("Failed to create framebuffer");
+        }
+    }
+
+    std::cout << "Framebuffers created successfully (" 
+              << m_swapChainFramebuffers.size() << " framebuffers)" 
+              << std::endl;
+}
+
 VkApp::VkApp(Window& window) : m_window(window) {
     initVulkan();
 }
@@ -624,10 +673,15 @@ void VkApp::initVulkan() {
     createSwapChain();
     createImageViews();
     createRenderPass();
+    createFramebuffers();
     std::cout << "Vulkan initialization complete!" << std::endl;
 }
 
 void VkApp::cleanup() {
+    // 清理 Framebuffer
+    for (auto framebuffer : m_swapChainFramebuffers) {
+        vkDestroyFramebuffer(m_device, framebuffer, nullptr);
+    }
     // 清理 imageView
     for (auto imageView : m_swapChainImageViews) {
         vkDestroyImageView(m_device, imageView, nullptr);

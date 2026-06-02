@@ -58,6 +58,7 @@ private:
 
     VkRenderPass m_renderPass = VK_NULL_HANDLE;
     
+    std::vector<VkFramebuffer> m_swapChainFramebuffers;
     // ... 更多对象将在后续 Part 添加
 
     // instance related
@@ -93,6 +94,9 @@ private:
 
     // renderPass related
     void createRenderPass();
+
+    // framebuffer related
+    void createFramebuffers();
     
     // 初始化函数（后续 Part 实现）
     void initVulkan();
