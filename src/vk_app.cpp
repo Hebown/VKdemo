@@ -507,6 +507,107 @@ void VkApp::createImageViews() {
               << std::endl;
 }
 
+// renderPass impl
+void VkApp::createRenderPass() {
+    // 01: 颜色附件描述
+    // 这个结构体描述"一个颜色附件"（也就是交换链图像）
+    VkAttachmentDescription colorAttachment{};
+    colorAttachment.format = m_swapChainImageFormat;
+    colorAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
+    // loadOp（加载操作）：开始渲染时怎么处理颜色数据
+    // CLEAR = 清屏，把图像清成指定颜色
+    colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    // storeOp（存储操作）：渲染结束后怎么处理颜色数据
+    // STORE = 保留渲染结果
+    colorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    // stencilLoadOp / stencilStoreOp：模板缓冲的操作
+    // 我们不用模板缓冲，所以 DONT_CARE
+    colorAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    colorAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    // initialLayout（初始布局）：图像在 RenderPass 开始前的状态
+    // UNDEFINED = 不知道，也不关心
+    colorAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    // finalLayout（最终布局）：图像在 RenderPass 结束后的状态
+    // PRESENT_SRC_KHR = 用于呈现（显示到屏幕）
+    colorAttachment.finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+    // 02: 颜色附件引用
+    // 这个结构体告诉 GPU："在子通道中，附件 0 以什么布局使用"
+    // 也就是如何解释附件
+    VkAttachmentReference colorAttachmentRef{};
+    // attachment：附件在附件数组中的索引
+    // 我们只有一个附件，所以索引是 0
+    colorAttachmentRef.attachment = 0;
+    // layout：在子通道中，这个附件以什么布局使用
+    // COLOR_ATTACHMENT_OPTIMAL = 作为颜色附着使用，也就是颜色结果
+    colorAttachmentRef.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    // 03: 子通道描述
+    // 一个 RenderPass 可以包含多个子通道（subpass）
+    // 我们目前只需要一个子通道
+    VkSubpassDescription subpass{};
+    // pipelineBindPoint：这个子通道使用什么管线
+    // GRAPHICS = 图形管线（不是计算管线）
+    subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
+    // colorAttachmentCount：颜色附件的数量
+    subpass.colorAttachmentCount = 1;
+    
+    // pColorAttachments：指向颜色附件引用数组
+    // 注意：这里的索引（0）对应片段着色器中的 layout(location=0)
+    subpass.pColorAttachments = &colorAttachmentRef;
+    // pDepthStencilAttachment：深度/模板附件
+    // 我们暂时没有深度测试，所以设为 nullptr
+    // 深度测试将在 Part 9 添加
+    subpass.pDepthStencilAttachment = nullptr;
+    // 04: 子通道依赖
+    // 描述不同 SubPass 之间的次序
+    // 我们需要告诉 GPU："在什么时候等待，在什么时候信号"
+    VkSubpassDependency dependency{};
+    // srcSubpass：源子通道
+    // VK_SUBPASS_EXTERNAL = RenderPass 外部的操作
+    // 也就是"在 RenderPass 开始之前"的操作
+    dependency.srcSubpass = VK_SUBPASS_EXTERNAL;
+    // dstSubpass：目标子通道
+    // 0 = 第一个子通道（我们唯一的子通道）
+    dependency.dstSubpass = 0;
+    // srcStageMask：源阶段
+    // 在 RenderPass 开始前，管线的哪个阶段需要完成？
+    // COLOR_ATTACHMENT_OUTPUT_BIT = 颜色附着输出阶段
+    dependency.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    // srcAccessMask：源访问掩码
+    // 在源阶段，GPU 在做什么操作？
+    // 0 = 没有特定操作（我们不需要等待特定的内存访问完成）
+    dependency.srcAccessMask = 0;
+    // dstStageMask：目标阶段
+    // 在子通道 0 中，管线的哪个阶段需要等待？
+    // COLOR_ATTACHMENT_OUTPUT_BIT = 颜色附着输出阶段
+    // 为什么？因为我们要确保在写入颜色之前，图像已经可用
+    dependency.dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    // dstAccessMask：目标访问掩码
+    // 在目标阶段，GPU 要做什么操作？
+    // COLOR_ATTACHMENT_WRITE_BIT = 写入颜色附着
+    dependency.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    // 05: 创建 RenderPass
+    VkRenderPassCreateInfo renderPassInfo{};
+    renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
+    renderPassInfo.attachmentCount = 1;           // 1 个颜色附件
+    renderPassInfo.pAttachments = &colorAttachment;
+    renderPassInfo.subpassCount = 1;              // 1 个子通道
+    renderPassInfo.pSubpasses = &subpass;
+    renderPassInfo.dependencyCount = 1;           // 1 个依赖
+    renderPassInfo.pDependencies = &dependency;
+    VkResult result = vkCreateRenderPass(
+        m_device, 
+        &renderPassInfo, 
+        nullptr, 
+        &m_renderPass
+    );
+    
+    if (result != VK_SUCCESS) {
+        throw std::runtime_error("Failed to create render pass");
+    }
+
+    std::cout << "Render pass created successfully" << std::endl;
+}
+
 VkApp::VkApp(Window& window) : m_window(window) {
     initVulkan();
 }
@@ -522,6 +623,7 @@ void VkApp::initVulkan() {
     createLogicalDevice();
     createSwapChain();
     createImageViews();
+    createRenderPass();
     std::cout << "Vulkan initialization complete!" << std::endl;
 }
 
@@ -529,6 +631,10 @@ void VkApp::cleanup() {
     // 清理 imageView
     for (auto imageView : m_swapChainImageViews) {
         vkDestroyImageView(m_device, imageView, nullptr);
+    }
+    // 清理 RenderPass
+    if (m_renderPass != VK_NULL_HANDLE) {
+        vkDestroyRenderPass(m_device, m_renderPass, nullptr);
     }
     // 清理 Swapchain
     if (m_swapChain != VK_NULL_HANDLE) {
