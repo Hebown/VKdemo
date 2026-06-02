@@ -753,6 +753,170 @@ void VkApp::recordCommandBuffer(uint32_t imageIndex) {
         throw std::runtime_error("Failed to record command buffer");
     }
 }
+
+// sync impl
+void VkApp::createSyncObjects() {
+    // 01: 调整数组大小
+    m_imageAvailableSemaphores.resize(MAX_FRAMES_IN_FLIGHT);
+    m_inFlightFences.resize(MAX_FRAMES_IN_FLIGHT);
+    m_renderFinishedSemaphores.resize(m_swapChainImages.size()); // 紧跟交换链图片数量
+
+    VkSemaphoreCreateInfo semaphoreInfo{};
+    semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+
+    VkFenceCreateInfo fenceInfo{};
+    fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+    fenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
+
+    // 02: 初始化与逻辑帧（In-Flight）相关的同步对象（大小为 2）
+    for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+        if (vkCreateSemaphore(m_device, &semaphoreInfo, nullptr, &m_imageAvailableSemaphores[i]) != VK_SUCCESS ||
+            vkCreateFence(m_device, &fenceInfo, nullptr, &m_inFlightFences[i]) != VK_SUCCESS) {
+            throw std::runtime_error("Failed to create synchronization objects for a frame");
+        }
+    }
+
+    // 03: 单独初始化与交换链画布相关的信号量
+    for (size_t i = 0; i < m_swapChainImages.size(); i++) {
+        if (vkCreateSemaphore(m_device, &semaphoreInfo, nullptr, &m_renderFinishedSemaphores[i]) != VK_SUCCESS) {
+            throw std::runtime_error("Failed to create render finished semaphore for a swapchain image");
+        }
+    }
+
+    std::cout << "Sync objects created successfully (" 
+              << MAX_FRAMES_IN_FLIGHT << " fences, "
+              << m_swapChainImages.size() << " render finished semaphores)" 
+              << std::endl;
+}
+
+void VkApp::drawFrame() {
+    // 步骤 1：等待当前帧的 Fence
+    // 为什么需要等待？
+    // 因为我们要确保上一轮使用这个帧索引的渲染已经完成
+    // 这样我们才能安全地修改 CommandBuffer 和 Uniform Buffer
+    // 我们在用帧之前，要确保这个帧没有别人用，这就是同步
+    vkWaitForFences(
+        m_device, 
+        1,                                          // fence 数量
+        &m_inFlightFences[m_currentFrame],           // fence 数组
+        VK_TRUE,                                    // 等待所有（只有一个，所以无所谓）
+        UINT64_MAX                                  // 超时时间（无限等待）
+    );
+
+    // 步骤 2：获取交换链图像
+    // 从交换链中获取一个可用的图像索引
+    // 这个函数会阻塞，直到有一个图像可用
+    // 或者通过 Semaphore 来通知（我们使用 Semaphore）
+    uint32_t imageIndex;
+    VkResult result = vkAcquireNextImageKHR(
+        m_device,
+        m_swapChain,
+        UINT64_MAX,                                         // 超时时间
+        m_imageAvailableSemaphores[m_currentFrame],          // 图像可用时信号这个 Semaphore
+        VK_NULL_HANDLE,                                     // Fence（我们不用，用 Semaphore）
+        &imageIndex                                         // 输出：可用的图像索引
+    );
+
+    // 检查交换链是否失效（比如窗口大小改变）
+    if (result == VK_ERROR_OUT_OF_DATE_KHR) {
+        // 交换链需要重建（Part 10 实现）
+        // 目前先跳过这一帧
+        return;
+    } else if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
+        throw std::runtime_error("Failed to acquire swap chain image");
+    }
+
+    // 步骤 3：重置 Fence
+    // 为什么需要重置？
+    // 因为 Fence 在上一帧被信号了（signaled）
+    // 现在我们要重新使用它，必须重置为 unsignaled 状态
+    vkResetFences(m_device, 1, &m_inFlightFences[m_currentFrame]);
+
+    // 步骤 4：重置并录制 CommandBuffer
+    // 重置 CommandBuffer，清空之前录制的命令
+    vkResetCommandBuffer(m_commandBuffers[imageIndex], 0);
+    
+    // 重新录制命令
+    recordCommandBuffer(imageIndex);
+
+    // 步骤 5：提交 CommandBuffer
+    VkSubmitInfo submitInfo{};
+    submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+
+    // 等待的信号量：图像可用信号量
+    // 也就是说，GPU 会等待图像可用后，才开始执行我们的命令
+    VkSemaphore waitSemaphores[] = {
+        m_imageAvailableSemaphores[m_currentFrame]
+    };
+    
+    // 等待的阶段：在管线的哪个阶段等待？
+    // COLOR_ATTACHMENT_OUTPUT_BIT = 颜色附着输出阶段
+    // 为什么？因为我们要写入颜色附着，必须等图像可用
+    VkPipelineStageFlags waitStages[] = {
+        VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT
+    };
+    
+    submitInfo.waitSemaphoreCount = 1;
+    submitInfo.pWaitSemaphores = waitSemaphores;
+    submitInfo.pWaitDstStageMask = waitStages;
+    
+    // 要提交的 CommandBuffer
+    submitInfo.commandBufferCount = 1;
+    submitInfo.pCommandBuffers = &m_commandBuffers[imageIndex];
+    
+    // 信号量：渲染完成后信号
+    // 这样呈现操作就知道可以开始显示了
+    VkSemaphore signalSemaphores[] = {
+        m_renderFinishedSemaphores[imageIndex]
+    };
+    submitInfo.signalSemaphoreCount = 1;
+    submitInfo.pSignalSemaphores = signalSemaphores;
+
+    // 提交到图形队列
+    // 最后一个参数是 Fence：当 GPU 完成这些命令后，信号这个 Fence
+    result = vkQueueSubmit(
+        m_graphicsQueue, 
+        1, 
+        &submitInfo, 
+        m_inFlightFences[m_currentFrame]
+    );
+    if (result != VK_SUCCESS) {
+        throw std::runtime_error("Failed to submit draw command buffer");
+    }
+
+    // ─────────────────────────────────────────────────────────
+    // 步骤 6：呈现
+    // ─────────────────────────────────────────────────────────
+    VkPresentInfoKHR presentInfo{};
+    presentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
+    
+    // 等待的信号量：渲染完成信号量
+    // 也就是说，呈现操作会等待渲染完成后才开始
+    presentInfo.waitSemaphoreCount = 1;
+    presentInfo.pWaitSemaphores = signalSemaphores;
+    
+    // 要呈现的交换链
+    presentInfo.swapchainCount = 1;
+    presentInfo.pSwapchains = &m_swapChain;
+    
+    // 要呈现的图像索引
+    presentInfo.pImageIndices = &imageIndex;
+
+    result = vkQueuePresentKHR(m_presentQueue, &presentInfo);
+
+    // 检查呈现结果
+    if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) {
+        // 交换链需要重建（Part 10 实现）
+        // 目前先跳过
+    }
+
+    // ─────────────────────────────────────────────────────────
+    // 步骤 7：更新帧索引
+    // ─────────────────────────────────────────────────────────
+    // 在 0 和 1 之间交替
+    m_currentFrame = (m_currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
+}
+
 VkApp::VkApp(Window& window) : m_window(window) {
     initVulkan();
 }
@@ -772,10 +936,12 @@ void VkApp::initVulkan() {
     createFramebuffers();
     createCommandPool();
     createCommandBuffers();
+    createSyncObjects();
     std::cout << "Vulkan initialization complete!" << std::endl;
 }
 
 void VkApp::cleanup() {
+    vkDeviceWaitIdle(m_device);
     // 清理 Framebuffer
     for (auto framebuffer : m_swapChainFramebuffers) {
         vkDestroyFramebuffer(m_device, framebuffer, nullptr);
@@ -788,6 +954,23 @@ void VkApp::cleanup() {
         );
         vkDestroyCommandPool(m_device, m_commandPool, nullptr);
     }
+    // 1. 清理和逻辑帧相关的信号量
+    for (auto semaphore : m_imageAvailableSemaphores) {
+        if (semaphore != VK_NULL_HANDLE) vkDestroySemaphore(m_device, semaphore, nullptr);
+    }
+    m_imageAvailableSemaphores.clear();
+
+    // 2. 清理和画布插槽相关的信号量
+    for (auto semaphore : m_renderFinishedSemaphores) {
+        if (semaphore != VK_NULL_HANDLE) vkDestroySemaphore(m_device, semaphore, nullptr);
+    }
+    m_renderFinishedSemaphores.clear();
+
+    // 3. 清理 Fence
+    for (auto fence : m_inFlightFences) {
+        if (fence != VK_NULL_HANDLE) vkDestroyFence(m_device, fence, nullptr);
+    }
+    m_inFlightFences.clear();
     // 清理 imageView
     for (auto imageView : m_swapChainImageViews) {
         vkDestroyImageView(m_device, imageView, nullptr);
@@ -819,5 +1002,5 @@ void VkApp::cleanup() {
 }
 
 void VkApp::draw() {
-    // Part 4 开始实现
+    drawFrame();
 }

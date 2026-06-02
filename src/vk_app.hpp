@@ -62,6 +62,13 @@ private:
 
     VkCommandPool m_commandPool;
     std::vector<VkCommandBuffer> m_commandBuffers;
+
+    static constexpr int MAX_FRAMES_IN_FLIGHT=2;
+    size_t m_currentFrame=0;
+    // 同步对象数组，每个帧用一个
+    std::vector<VkSemaphore> m_imageAvailableSemaphores;
+    std::vector<VkSemaphore> m_renderFinishedSemaphores;
+    std::vector<VkFence> m_inFlightFences;
     // ... 更多对象将在后续 Part 添加
 
     // instance related
@@ -105,6 +112,10 @@ private:
     void createCommandPool();
     void createCommandBuffers();
     void recordCommandBuffer(uint32_t imageIndex);
+
+    // sync related
+    void createSyncObjects();
+    void drawFrame();
     
     // 初始化函数（后续 Part 实现）
     void initVulkan();
