@@ -657,6 +657,102 @@ void VkApp::createFramebuffers() {
               << std::endl;
 }
 
+// cmd buffer impl
+void VkApp::createCommandPool() {
+    // 01: 获取图形队列族索引
+    QueueFamilyIndices queueFamilyIndices = 
+        findQueueFamilies(m_physicalDevice);
+
+    // 02: 填写命令池创建信息
+    VkCommandPoolCreateInfo poolInfo{};
+    poolInfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+    poolInfo.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+    poolInfo.queueFamilyIndex = queueFamilyIndices.graphicsFamily.value();
+
+    // 03: 创建命令池
+    VkResult result = vkCreateCommandPool(
+        m_device, &poolInfo, nullptr, &m_commandPool
+    );
+    if (result != VK_SUCCESS) {
+        throw std::runtime_error("Failed to create command pool");
+    }
+
+    std::cout << "Command pool created successfully" << std::endl;
+}
+
+void VkApp::createCommandBuffers() {
+    // 01: 分配命令缓冲（每个交换链图像一个）
+    m_commandBuffers.resize(m_swapChainImageViews.size());
+
+    VkCommandBufferAllocateInfo allocInfo{};
+    allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+    allocInfo.commandPool = m_commandPool;
+    allocInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    allocInfo.commandBufferCount = (uint32_t)m_commandBuffers.size();
+
+    VkResult result = vkAllocateCommandBuffers(
+        m_device, &allocInfo, m_commandBuffers.data()
+    );
+    if (result != VK_SUCCESS) {
+        throw std::runtime_error("Failed to allocate command buffers");
+    }
+
+    std::cout << "Command buffers allocated successfully (" 
+              << m_commandBuffers.size() << " buffers)" 
+              << std::endl;
+}
+
+void VkApp::recordCommandBuffer(uint32_t imageIndex) {
+    // 01: 开始录制
+    VkCommandBufferBeginInfo beginInfo{};
+    beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+    beginInfo.flags = 0;            // 没有特殊标志
+    beginInfo.pInheritanceInfo = nullptr;  // 不继承（主命令缓冲）
+
+    VkResult result = vkBeginCommandBuffer(
+        m_commandBuffers[imageIndex], &beginInfo
+    );
+    if (result != VK_SUCCESS) {
+        throw std::runtime_error("Failed to begin recording command buffer");
+    }
+
+    // 02: 开始 RenderPass
+    VkRenderPassBeginInfo renderPassInfo{};
+    renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+    renderPassInfo.renderPass = m_renderPass;
+    renderPassInfo.framebuffer = m_swapChainFramebuffers[imageIndex];
+    renderPassInfo.renderArea.offset = {0, 0};
+    renderPassInfo.renderArea.extent = m_swapChainExtent;
+
+    // 清屏颜色
+    VkClearValue clearColor = {{{0.02f, 0.02f, 0.1f, 1.0f}}};
+    renderPassInfo.clearValueCount = 1;
+    renderPassInfo.pClearValues = &clearColor;
+
+    vkCmdBeginRenderPass(
+        m_commandBuffers[imageIndex], 
+        &renderPassInfo, 
+        VK_SUBPASS_CONTENTS_INLINE
+    );
+
+    // 03: 绘制命令（暂时跳过）
+    // 我们还没有图形管线（Part 5）和顶点缓冲（Part 6）
+    // 所以这里先不绑定管线和绘制
+    // 后续 Part 会在这里添加：
+    //   vkCmdBindPipeline(...)
+    //   vkCmdBindVertexBuffers(...)
+    //   vkCmdBindDescriptorSets(...)
+    //   vkCmdDraw(...)
+
+    // 04: 结束 RenderPass
+    vkCmdEndRenderPass(m_commandBuffers[imageIndex]);
+
+    // 05: 结束录制
+    result = vkEndCommandBuffer(m_commandBuffers[imageIndex]);
+    if (result != VK_SUCCESS) {
+        throw std::runtime_error("Failed to record command buffer");
+    }
+}
 VkApp::VkApp(Window& window) : m_window(window) {
     initVulkan();
 }
@@ -674,6 +770,8 @@ void VkApp::initVulkan() {
     createImageViews();
     createRenderPass();
     createFramebuffers();
+    createCommandPool();
+    createCommandBuffers();
     std::cout << "Vulkan initialization complete!" << std::endl;
 }
 
@@ -681,6 +779,14 @@ void VkApp::cleanup() {
     // 清理 Framebuffer
     for (auto framebuffer : m_swapChainFramebuffers) {
         vkDestroyFramebuffer(m_device, framebuffer, nullptr);
+    }
+    if (m_commandPool != VK_NULL_HANDLE) {
+        vkFreeCommandBuffers(
+            m_device, m_commandPool, 
+            static_cast<uint32_t>(m_commandBuffers.size()), 
+            m_commandBuffers.data()
+        );
+        vkDestroyCommandPool(m_device, m_commandPool, nullptr);
     }
     // 清理 imageView
     for (auto imageView : m_swapChainImageViews) {
