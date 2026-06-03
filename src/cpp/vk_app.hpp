@@ -5,6 +5,7 @@
 #include <set>
 #include <string>
 #include <vector>
+#include <glm/glm.hpp>
 
 // === 队列族索引结构体 ===
 struct QueueFamilyIndices {
@@ -23,6 +24,14 @@ struct SwapChainSupportDetails {
     VkSurfaceCapabilitiesKHR capabilities;
     std::vector<VkSurfaceFormatKHR> formats;
     std::vector<VkPresentModeKHR> presentModes;
+};
+
+struct Vertex{
+    glm::vec2 position;
+    glm::vec3 color;
+
+    static VkVertexInputBindingDescription getBindingDescription();
+    static std::array<VkVertexInputAttributeDescription, 2> getAttributeDescriptions();
 };
 
 class VkApp {
@@ -73,6 +82,15 @@ private:
 
     VkPipelineLayout m_pipelineLayout = VK_NULL_HANDLE;
     VkPipeline m_graphicsPipeline = VK_NULL_HANDLE;
+
+    std::vector<Vertex> m_vertices = {
+        {{-0.5f, -0.5f}, {1.0f, 0.0f, 0.0f}},  // 左下：红色
+        {{ 0.5f, -0.5f}, {0.0f, 1.0f, 0.0f}},  // 右下：绿色
+        {{ 0.0f,  0.5f}, {0.0f, 0.0f, 1.0f}},  // 顶部：蓝色
+    };
+
+    VkBuffer m_vertexBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory m_vertexBufferMemory = VK_NULL_HANDLE;
 
     // ... 更多对象将在后续 Part 添加
 
@@ -129,6 +147,22 @@ private:
     // pipeline related
     void createPipelineLayout();
     void createGraphicsPipeline();
+
+    // vertexBuffer related
+    void createVertexBuffer();
+    void createBuffer(
+        VkDeviceSize size,
+        VkBufferUsageFlags usage,
+        VkMemoryPropertyFlags properties,
+        VkBuffer& buffer,
+        VkDeviceMemory& bufferMemory);
+    void copyBuffer(
+        VkBuffer srcBuffer, 
+        VkBuffer dstBuffer, 
+        VkDeviceSize size);
+    uint32_t findMemoryType(
+        uint32_t typeFilter, 
+        VkMemoryPropertyFlags properties);
 
     // 初始化函数（后续 Part 实现）
     void initVulkan();
