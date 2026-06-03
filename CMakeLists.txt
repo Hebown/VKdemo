@@ -31,3 +31,30 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/${CPP_SRC_ROOT}
 )
+
+# 假设着色器源文件位于 ${CMAKE_CURRENT_SOURCE_DIR}/shaders 下，编译为 .spv 后放入 bin/shaders
+set(SHADER_SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src/shaders)
+set(SHADER_DST_DIR ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/shaders)
+
+# 创建目标目录
+file(MAKE_DIRECTORY ${SHADER_DST_DIR})
+
+# 收集所有需要编译的着色器文件
+file(GLOB_RECURSE SHADER_FILES CONFIGURE_DEPENDS
+    "${SHADER_SRC_DIR}/*.vert"
+    "${SHADER_SRC_DIR}/*.frag"
+)
+
+# 为每个着色器添加编译命令
+foreach(SHADER_FILE ${SHADER_FILES})
+    get_filename_component(SHADER_NAME ${SHADER_FILE} NAME)
+    get_filename_component(SHADER_EXT ${SHADER_FILE} EXT)
+    set(OUTPUT_FILE ${SHADER_DST_DIR}/${SHADER_NAME}.spv)
+    add_custom_command(
+        TARGET ${PROJECT_NAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${SHADER_DST_DIR}
+        COMMAND glslc -c ${SHADER_FILE} -o ${OUTPUT_FILE}
+        BYPRODUCTS ${OUTPUT_FILE}
+        COMMENT "Compiling ${SHADER_NAME} to SPIR-V"
+    )
+endforeach()

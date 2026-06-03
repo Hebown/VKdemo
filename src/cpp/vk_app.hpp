@@ -70,6 +70,10 @@ private:
     std::vector<VkSemaphore> m_imageAvailableSemaphores;
     std::vector<VkSemaphore> m_renderFinishedSemaphores;
     std::vector<VkFence> m_inFlightFences;
+
+    VkPipelineLayout m_pipelineLayout = VK_NULL_HANDLE;
+    VkPipeline m_graphicsPipeline = VK_NULL_HANDLE;
+
     // ... 更多对象将在后续 Part 添加
 
     // instance related
@@ -121,6 +125,10 @@ private:
     // shaders related
     static std::vector<char> readFile(const std::string& filename);
     VkShaderModule createShaderModule(const std::vector<char>& code);
+
+    // pipeline related
+    void createPipelineLayout();
+    void createGraphicsPipeline();
 
     // 初始化函数（后续 Part 实现）
     void initVulkan();
