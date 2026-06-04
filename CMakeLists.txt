@@ -15,11 +15,24 @@ find_package(glfw3 CONFIG REQUIRED)
 find_package(glm CONFIG REQUIRED)
 
 set(CPP_SRC_ROOT "src/cpp")
+set(VK_ENGINE_ROOT "${CPP_SRC_ROOT}/VulkanEngine")
 
 add_executable(${PROJECT_NAME}
     ${CPP_SRC_ROOT}/main.cpp
     ${CPP_SRC_ROOT}/window.cpp
-    ${CPP_SRC_ROOT}/vk_app.cpp
+    # VulkanEngine 模块（按依赖顺序排列）
+    ${VK_ENGINE_ROOT}/Common.cpp
+    ${VK_ENGINE_ROOT}/Instance.cpp
+    ${VK_ENGINE_ROOT}/PhysicalDevice.cpp
+    ${VK_ENGINE_ROOT}/LogicalDevice.cpp
+    ${VK_ENGINE_ROOT}/SwapChain.cpp
+    ${VK_ENGINE_ROOT}/RenderPass.cpp
+    ${VK_ENGINE_ROOT}/PipelineBuilder.cpp
+    ${VK_ENGINE_ROOT}/Framebuffer.cpp
+    ${VK_ENGINE_ROOT}/Command.cpp
+    ${VK_ENGINE_ROOT}/Buffer.cpp
+    ${VK_ENGINE_ROOT}/Sync.cpp
+    ${VK_ENGINE_ROOT}/VkEngine.cpp
 )
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
